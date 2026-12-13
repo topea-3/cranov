@@ -74,12 +74,81 @@ fn chapter_path(root: &str, relative: &str) -> Result<PathBuf, String> {
     Ok(PathBuf::from(root).join("text").join(name))
 }
 
+const TEXLIVE_HINT: &str = "LuaLaTeX が見つかりません。TeX Live を入れ、lualatex が PATH に通っていることを確認してください。https://www.tug.org/texlive/";
+
+#[derive(Serialize)]
+struct BuildDto {
+    ok: bool,
+    pdf: Option<String>,
+    log: String,
+}
+
+#[tauri::command]
+fn write_tex(root: String, tex: String) -> Result<(), String> {
+    let build = PathBuf::from(&root).join("build");
+    fs::create_dir_all(&build).map_err(|error| error.to_string())?;
+    fs::write(build.join("main.tex"), tex).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn run_lualatex(root: String) -> Result<BuildDto, String> {
+    let version = std::process::Command::new("lualatex")
+        .arg("--version")
+        .output();
+    if version.is_err() {
+        return Err(TEXLIVE_HINT.to_string());
+    }
+    let build = PathBuf::from(&root).join("build");
+    let output = std::process::Command::new("lualatex")
+        .current_dir(&build)
+        .args(["-interaction=nonstopmode", "-halt-on-error", "main.tex"])
+        .output()
+        .map_err(|_| TEXLIVE_HINT.to_string())?;
+    let log_path = build.join("main.log");
+    let log = fs::read_to_string(&log_path)
+        .unwrap_or_else(|_| String::from_utf8_lossy(&output.stdout).to_string());
+    let pdf = build.join("main.pdf");
+    if output.status.success() && pdf.is_file() {
+        return Ok(BuildDto {
+            ok: true,
+            pdf: Some(pdf.to_string_lossy().to_string()),
+            log: String::new(),
+        });
+    }
+    Ok(BuildDto {
+        ok: false,
+        pdf: None,
+        log: log_excerpt(&log),
+    })
+}
+
+fn log_excerpt(log: &str) -> String {
+    let matched: Vec<&str> = log
+        .lines()
+        .filter(|line| {
+            line.starts_with('!') || line.contains("Error") || line.contains("Emergency")
+        })
+        .take(40)
+        .collect();
+    if !matched.is_empty() {
+        return matched.join("\n");
+    }
+    let lines: Vec<&str> = log.lines().collect();
+    let start = lines.len().saturating_sub(30);
+    lines[start..].join("\n")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_project, write_chapter])
+        .invoke_handler(tauri::generate_handler![
+            read_project,
+            write_chapter,
+            write_tex,
+            run_lualatex
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { openPath } from "@tauri-apps/plugin-opener";
 
 export type ChapterFile = {
   path: string;
@@ -26,4 +27,22 @@ export async function writeChapter(
   text: string,
 ): Promise<void> {
   await invoke("write_chapter", { root, relative, text });
+}
+
+export type BuildResult = {
+  ok: boolean;
+  pdf: string | null;
+  log: string;
+};
+
+export async function writeTex(root: string, tex: string): Promise<void> {
+  await invoke("write_tex", { root, tex });
+}
+
+export async function runLualatex(root: string): Promise<BuildResult> {
+  return invoke<BuildResult>("run_lualatex", { root });
+}
+
+export async function openPdf(path: string): Promise<void> {
+  await openPath(path);
 }

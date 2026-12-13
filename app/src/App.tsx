@@ -1,6 +1,13 @@
-import { parseWorkMeta } from "@cranov/core";
+import { parseChapterFile, parseWorkMeta, renderTex } from "@cranov/core";
 import { useRef, useState } from "react";
-import { chooseProjectDirectory, readProject, writeChapter } from "./api";
+import {
+  chooseProjectDirectory,
+  openPdf,
+  readProject,
+  runLualatex,
+  writeChapter,
+  writeTex,
+} from "./api";
 import { MarkupEditor, type MarkupEditorHandle } from "./editor";
 import { paragraphIndexAt } from "./paragraphs";
 import { VerticalPreview } from "./preview";
@@ -24,6 +31,8 @@ export default function App() {
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const [cursor, setCursor] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [titleToml, setTitleToml] = useState("");
+  const [log, setLog] = useState<string | null>(null);
 
   const current =
     chapters.find((chapter) => chapter.path === currentPath) ?? null;
@@ -50,10 +59,12 @@ export default function App() {
           ? meta.title
           : (directory.split(/[\\/]/).at(-1) ?? "Cranov"),
       );
+      setTitleToml(project.title_toml);
       setChapters(next);
       setCurrentPath(next[0]?.path ?? null);
       setCursor(0);
       setMessage(null);
+      setLog(null);
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "作品を開けませんでした",
@@ -112,6 +123,35 @@ export default function App() {
     }
   }
 
+  async function buildPdf(): Promise<void> {
+    if (root === null) {
+      return;
+    }
+    const work = {
+      meta: parseWorkMeta(titleToml),
+      files: chapters.map((chapter) => ({
+        path: chapter.path,
+        document: parseChapterFile(chapter.draft).document,
+      })),
+    };
+    try {
+      await writeTex(root, renderTex(work));
+      const result = await runLualatex(root);
+      if (result.ok && result.pdf !== null) {
+        await openPdf(result.pdf);
+        setLog(null);
+        setMessage(null);
+        return;
+      }
+      setLog(result.log.length > 0 ? result.log : "組版に失敗しました");
+    } catch (error) {
+      setLog(null);
+      setMessage(
+        error instanceof Error ? error.message : "組版を開始できませんでした",
+      );
+    }
+  }
+
   return (
     <div className="app">
       <header>
@@ -122,11 +162,19 @@ export default function App() {
         <button type="button" onClick={() => void saveAll()} disabled={!dirty}>
           保存
         </button>
+        <button
+          type="button"
+          onClick={() => void buildPdf()}
+          disabled={root === null}
+        >
+          組版
+        </button>
         <span className="status">
           {dirty ? "未保存" : current === null ? "" : "保存済み"}
         </span>
         {message !== null ? <span className="error">{message}</span> : null}
       </header>
+      {log !== null ? <pre className="log">{log}</pre> : null}
       {root === null ? (
         <p className="empty">作品フォルダを開いてください。</p>
       ) : (
