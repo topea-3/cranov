@@ -50,6 +50,16 @@ header {
   color: #8c2f2f;
 }
 
+.log {
+  margin: 0;
+  max-height: 8rem;
+  overflow: auto;
+  padding: 0.6rem 0.8rem;
+  background: #2b2118;
+  color: #f3e6d4;
+  white-space: pre-wrap;
+}
+
 .panes {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr);
