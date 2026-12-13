@@ -48,14 +48,27 @@ function MaterialCard({ data }: NodeProps<FlowNode>) {
 
 const nodeTypes = { material: MaterialCard };
 
+export type LinkedParagraphView = {
+  paragraphId: string;
+  label: string;
+  resolved: boolean;
+};
+
 type MaterialsBoardProps = {
   materials: Materials;
   onChange(materials: Materials): void;
+  selectedId: string | null;
+  onSelect(id: string | null): void;
+  linkedParagraphs: readonly LinkedParagraphView[];
+  canLinkCurrent: boolean;
+  onLinkCurrent(): void;
+  onUnlink(paragraphId: string): void;
+  onOpenParagraph(paragraphId: string): void;
 };
 
 export function MaterialsBoard(props: MaterialsBoardProps) {
   const [filter, setFilter] = useState<MaterialKind | "all">("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedId = props.selectedId;
   const visible = new Set(
     props.materials.nodes
       .filter((node) => filter === "all" || node.kind === filter)
@@ -113,7 +126,7 @@ export function MaterialsBoard(props: MaterialsBoardProps) {
       ...props.materials,
       nodes: [...props.materials.nodes, node],
     });
-    setSelectedId(node.id);
+    props.onSelect(node.id);
   }
 
   function onNodesChange(changes: NodeChangeset<FlowNode>): void {
@@ -186,7 +199,7 @@ export function MaterialsBoard(props: MaterialsBoardProps) {
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
           onConnect={onConnect}
-          onNodeClick={(_, node) => setSelectedId(node.id)}
+          onNodeClick={(_, node) => props.onSelect(node.id)}
           fitView
         >
           <Background />
@@ -254,6 +267,47 @@ export function MaterialsBoard(props: MaterialsBoardProps) {
                 />
               </label>
             ) : null}
+            <div className="link-block">
+              <p>本文との連携</p>
+              <button
+                type="button"
+                onClick={props.onLinkCurrent}
+                disabled={!props.canLinkCurrent}
+              >
+                現在の段落に紐付け
+              </button>
+              {props.linkedParagraphs.length === 0 ? (
+                <p>紐付いた段落はありません。</p>
+              ) : (
+                <ul className="link-list">
+                  {props.linkedParagraphs.map((item) => (
+                    <li key={item.paragraphId}>
+                      <span>
+                        {item.resolved
+                          ? item.label
+                          : `未解決 (${item.paragraphId})`}
+                      </span>
+                      {item.resolved ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            props.onOpenParagraph(item.paragraphId)
+                          }
+                        >
+                          移動
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => props.onUnlink(item.paragraphId)}
+                      >
+                        外す
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </>
         )}
       </form>

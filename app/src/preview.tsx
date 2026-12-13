@@ -5,6 +5,7 @@ type VerticalPreviewProps = {
   source: string;
   activeIndex: number;
   onParagraph(index: number): void;
+  onOpenLinks?(paragraphId: string): void;
 };
 
 export function VerticalPreview(props: VerticalPreviewProps) {
@@ -36,8 +37,13 @@ export function VerticalPreview(props: VerticalPreviewProps) {
           return;
         }
         const index = [...root.querySelectorAll("p")].indexOf(paragraph);
-        if (index >= 0) {
-          props.onParagraph(index);
+        if (index < 0) {
+          return;
+        }
+        props.onParagraph(index);
+        const id = paragraph.getAttribute("data-id");
+        if (id !== null && props.onOpenLinks !== undefined) {
+          props.onOpenLinks(id);
         }
       }}
       dangerouslySetInnerHTML={{ __html: html }}
