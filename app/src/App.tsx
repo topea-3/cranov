@@ -1,0 +1,178 @@
+import { parseWorkMeta } from "@cranov/core";
+import { useRef, useState } from "react";
+import { chooseProjectDirectory, readProject, writeChapter } from "./api";
+import { MarkupEditor, type MarkupEditorHandle } from "./editor";
+import { paragraphIndexAt } from "./paragraphs";
+import { VerticalPreview } from "./preview";
+
+type ChapterBuffer = {
+  path: string;
+  saved: string;
+  draft: string;
+};
+
+function chapterLabel(path: string): string {
+  const name = path.split("/").at(-1) ?? path;
+  return name.replace(/\.md$/, "");
+}
+
+export default function App() {
+  const editor = useRef<MarkupEditorHandle>(null);
+  const [root, setRoot] = useState<string | null>(null);
+  const [title, setTitle] = useState("Cranov");
+  const [chapters, setChapters] = useState<ChapterBuffer[]>([]);
+  const [currentPath, setCurrentPath] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const current =
+    chapters.find((chapter) => chapter.path === currentPath) ?? null;
+  const dirty = chapters.some((chapter) => chapter.draft !== chapter.saved);
+  const activeIndex =
+    current === null ? 0 : paragraphIndexAt(current.draft, cursor);
+
+  async function openProject(): Promise<void> {
+    const directory = await chooseProjectDirectory();
+    if (directory === null) {
+      return;
+    }
+    try {
+      const project = await readProject(directory);
+      const next = project.chapters.map((chapter) => ({
+        path: chapter.path,
+        saved: chapter.text,
+        draft: chapter.text,
+      }));
+      const meta = parseWorkMeta(project.title_toml);
+      setRoot(directory);
+      setTitle(
+        meta.title.length > 0
+          ? meta.title
+          : (directory.split(/[\\/]/).at(-1) ?? "Cranov"),
+      );
+      setChapters(next);
+      setCurrentPath(next[0]?.path ?? null);
+      setCursor(0);
+      setMessage(null);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "作品を開けませんでした",
+      );
+    }
+  }
+
+  function updateDraft(path: string, draft: string): void {
+    setChapters((items) =>
+      items.map((item) => (item.path === path ? { ...item, draft } : item)),
+    );
+  }
+
+  async function saveAll(): Promise<void> {
+    if (root === null) {
+      return;
+    }
+    const pending = chapters.filter(
+      (chapter) => chapter.draft !== chapter.saved,
+    );
+    try {
+      for (const chapter of pending) {
+        await writeChapter(root, chapter.path, chapter.draft);
+      }
+      setChapters((items) =>
+        items.map((item) => ({ ...item, saved: item.draft })),
+      );
+      setMessage(null);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "保存できませんでした",
+      );
+    }
+  }
+
+  async function addChapter(): Promise<void> {
+    if (root === null) {
+      return;
+    }
+    const used = new Set(chapters.map((chapter) => chapter.path));
+    let path = "text/01.md";
+    for (let number = 1; used.has(path); number += 1) {
+      path = `text/${String(number).padStart(2, "0")}.md`;
+    }
+    const text = "# \n\n";
+    try {
+      await writeChapter(root, path, text);
+      const chapter: ChapterBuffer = { path, saved: text, draft: text };
+      setChapters((items) => [...items, chapter]);
+      setCurrentPath(path);
+      setCursor(0);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "章を追加できませんでした",
+      );
+    }
+  }
+
+  return (
+    <div className="app">
+      <header>
+        <strong>{title}</strong>
+        <button type="button" onClick={() => void openProject()}>
+          作品を開く
+        </button>
+        <button type="button" onClick={() => void saveAll()} disabled={!dirty}>
+          保存
+        </button>
+        <span className="status">
+          {dirty ? "未保存" : current === null ? "" : "保存済み"}
+        </span>
+        {message !== null ? <span className="error">{message}</span> : null}
+      </header>
+      {root === null ? (
+        <p className="empty">作品フォルダを開いてください。</p>
+      ) : (
+        <div className="panes">
+          <nav>
+            {chapters.map((chapter) => (
+              <button
+                key={chapter.path}
+                type="button"
+                className={chapter.path === currentPath ? "current" : ""}
+                onClick={() => {
+                  setCurrentPath(chapter.path);
+                  setCursor(0);
+                }}
+              >
+                {chapterLabel(chapter.path)}
+                {chapter.draft !== chapter.saved ? " *" : ""}
+              </button>
+            ))}
+            <button type="button" onClick={() => void addChapter()}>
+              章を追加
+            </button>
+          </nav>
+          {current === null ? (
+            <p className="empty">text に章ファイルがありません。</p>
+          ) : (
+            <>
+              <MarkupEditor
+                key={current.path}
+                ref={editor}
+                path={current.path}
+                value={current.draft}
+                onChange={(draft) => updateDraft(current.path, draft)}
+                onCursor={setCursor}
+              />
+              <VerticalPreview
+                source={current.draft}
+                activeIndex={activeIndex}
+                onParagraph={(index) =>
+                  editor.current?.showParagraph(current.draft, index)
+                }
+              />
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

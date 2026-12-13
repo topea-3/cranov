@@ -1,0 +1,103 @@
+:root {
+  color: #1c1915;
+  background: #f7f3ea;
+  font-family: "Yu Gothic", "YuGothic", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  background: #fff;
+  border: 1px solid #c8bfb0;
+  border-radius: 4px;
+  padding: 0.3rem 0.7rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+header {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid #ddd4c6;
+  background: #fffdf8;
+}
+
+.status {
+  color: #6d6458;
+}
+
+.error {
+  color: #8c2f2f;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  border-right: 1px solid #ddd4c6;
+  overflow: auto;
+}
+
+nav button.current {
+  border-color: #8a5a2b;
+}
+
+.editor {
+  min-height: 0;
+  height: 100%;
+  border-right: 1px solid #ddd4c6;
+  background: #fff;
+}
+
+.preview {
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  writing-mode: vertical-rl;
+  font-family: "Yu Mincho", "YuMincho", serif;
+  font-size: 1.15rem;
+  line-height: 1.8;
+  padding: 1.5rem;
+  background: #fffdf8;
+}
+
+.preview h1 {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin: 0 0 1rem;
+}
+
+.preview p {
+  margin: 0 1rem 0 0;
+}
+
+.empty {
+  padding: 2rem;
+}
