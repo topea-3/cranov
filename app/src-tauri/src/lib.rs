@@ -138,6 +138,31 @@ fn log_excerpt(log: &str) -> String {
     lines[start..].join("\n")
 }
 
+fn note_path(root: &str, name: &str) -> Result<PathBuf, String> {
+    if name != "materials.json" && name != "links.json" {
+        return Err("資料ファイルの名前が不正です".to_string());
+    }
+    Ok(PathBuf::from(root).join("notes").join(name))
+}
+
+#[tauri::command]
+fn read_note(root: String, name: String) -> Result<String, String> {
+    let path = note_path(&root, &name)?;
+    if !path.is_file() {
+        return Ok(String::new());
+    }
+    fs::read_to_string(path).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn write_note(root: String, name: String, text: String) -> Result<(), String> {
+    let path = note_path(&root, &name)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    fs::write(path, text).map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -147,7 +172,9 @@ pub fn run() {
             read_project,
             write_chapter,
             write_tex,
-            run_lualatex
+            run_lualatex,
+            read_note,
+            write_note
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
