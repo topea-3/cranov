@@ -13,6 +13,7 @@ import {
 import { MarkupEditor, type MarkupEditorHandle } from "./editor";
 import { MaterialsBoard } from "./materials-board";
 import { emptyMaterials, parseMaterials, type Materials } from "./materials";
+import { ReferencePane } from "./reference-pane";
 import { paragraphIndexAt } from "./paragraphs";
 import { VerticalPreview } from "./preview";
 
@@ -42,6 +43,8 @@ export default function App() {
   const [materialsSaved, setMaterialsSaved] = useState(
     JSON.stringify(emptyMaterials()),
   );
+  const [notesOpen, setNotesOpen] = useState(true);
+  const [pinnedIds, setPinnedIds] = useState<string[]>([]);
 
   const current =
     chapters.find((chapter) => chapter.path === currentPath) ?? null;
@@ -78,6 +81,8 @@ export default function App() {
       const parsed = parseMaterials(note);
       setMaterials(parsed);
       setMaterialsSaved(JSON.stringify(parsed));
+      setPinnedIds([]);
+      setNotesOpen(true);
       setMode("write");
     } catch (error) {
       setMessage(
@@ -187,6 +192,12 @@ export default function App() {
 
   const materialsDirty = JSON.stringify(materials) !== materialsSaved;
 
+  function togglePin(id: string): void {
+    setPinnedIds((ids) =>
+      ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+    );
+  }
+
   return (
     <div className="app">
       <header>
@@ -220,6 +231,13 @@ export default function App() {
         </button>
         <button
           type="button"
+          onClick={() => setNotesOpen((open) => !open)}
+          disabled={root === null || mode !== "write"}
+        >
+          {notesOpen ? "資料ペインを閉じる" : "資料ペイン"}
+        </button>
+        <button
+          type="button"
           onClick={() => void saveMaterials()}
           disabled={!materialsDirty}
         >
@@ -235,7 +253,15 @@ export default function App() {
         <p className="empty">作品フォルダを開いてください。</p>
       ) : (
         <div className="workspace">
-          <div className={mode === "write" ? "panes" : "panes hidden"}>
+          <div
+            className={[
+              "panes",
+              mode === "write" ? "" : "hidden",
+              notesOpen ? "with-notes" : "",
+            ]
+              .filter((name) => name !== "")
+              .join(" ")}
+          >
             <nav>
               {chapters.map((chapter) => (
                 <button
@@ -276,6 +302,14 @@ export default function App() {
                 />
               </>
             )}
+            {notesOpen ? (
+              <ReferencePane
+                materials={materials}
+                pinnedIds={pinnedIds}
+                onTogglePin={togglePin}
+                onClose={() => setNotesOpen(false)}
+              />
+            ) : null}
           </div>
           {mode === "notes" ? (
             <MaterialsBoard materials={materials} onChange={setMaterials} />
