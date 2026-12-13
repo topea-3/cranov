@@ -1,4 +1,7 @@
 export { renderPreviewHtml } from "./render/html.js";
+export { renderTex } from "./render/tex.js";
+export { parseWorkMeta } from "./work-meta.js";
+export type { ChapterFile, Work, WorkMeta } from "./work-meta.js";
 export { assignMissingIds } from "./ids.js";
 export { parseChapterFile } from "./parse.js";
 export { printChapterFile } from "./print.js";
