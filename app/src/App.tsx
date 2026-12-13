@@ -3,12 +3,16 @@ import { useRef, useState } from "react";
 import {
   chooseProjectDirectory,
   openPdf,
+  readNote,
   readProject,
   runLualatex,
   writeChapter,
+  writeNote,
   writeTex,
 } from "./api";
 import { MarkupEditor, type MarkupEditorHandle } from "./editor";
+import { MaterialsBoard } from "./materials-board";
+import { emptyMaterials, parseMaterials, type Materials } from "./materials";
 import { paragraphIndexAt } from "./paragraphs";
 import { VerticalPreview } from "./preview";
 
@@ -33,6 +37,11 @@ export default function App() {
   const [message, setMessage] = useState<string | null>(null);
   const [titleToml, setTitleToml] = useState("");
   const [log, setLog] = useState<string | null>(null);
+  const [mode, setMode] = useState<"write" | "notes">("write");
+  const [materials, setMaterials] = useState<Materials>(emptyMaterials());
+  const [materialsSaved, setMaterialsSaved] = useState(
+    JSON.stringify(emptyMaterials()),
+  );
 
   const current =
     chapters.find((chapter) => chapter.path === currentPath) ?? null;
@@ -65,6 +74,11 @@ export default function App() {
       setCursor(0);
       setMessage(null);
       setLog(null);
+      const note = await readNote(directory, "materials.json");
+      const parsed = parseMaterials(note);
+      setMaterials(parsed);
+      setMaterialsSaved(JSON.stringify(parsed));
+      setMode("write");
     } catch (error) {
       setMessage(
         error instanceof Error ? error.message : "作品を開けませんでした",
@@ -152,6 +166,27 @@ export default function App() {
     }
   }
 
+  async function saveMaterials(): Promise<void> {
+    if (root === null) {
+      return;
+    }
+    try {
+      await writeNote(
+        root,
+        "materials.json",
+        `${JSON.stringify(materials, null, 2)}\n`,
+      );
+      setMaterialsSaved(JSON.stringify(materials));
+      setMessage(null);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "資料を保存できませんでした",
+      );
+    }
+  }
+
+  const materialsDirty = JSON.stringify(materials) !== materialsSaved;
+
   return (
     <div className="app">
       <header>
@@ -169,6 +204,27 @@ export default function App() {
         >
           組版
         </button>
+        <button
+          type="button"
+          onClick={() => setMode("write")}
+          disabled={root === null}
+        >
+          執筆
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("notes")}
+          disabled={root === null}
+        >
+          資料
+        </button>
+        <button
+          type="button"
+          onClick={() => void saveMaterials()}
+          disabled={!materialsDirty}
+        >
+          資料を保存
+        </button>
         <span className="status">
           {dirty ? "未保存" : current === null ? "" : "保存済み"}
         </span>
@@ -178,47 +234,52 @@ export default function App() {
       {root === null ? (
         <p className="empty">作品フォルダを開いてください。</p>
       ) : (
-        <div className="panes">
-          <nav>
-            {chapters.map((chapter) => (
-              <button
-                key={chapter.path}
-                type="button"
-                className={chapter.path === currentPath ? "current" : ""}
-                onClick={() => {
-                  setCurrentPath(chapter.path);
-                  setCursor(0);
-                }}
-              >
-                {chapterLabel(chapter.path)}
-                {chapter.draft !== chapter.saved ? " *" : ""}
+        <div className="workspace">
+          <div className={mode === "write" ? "panes" : "panes hidden"}>
+            <nav>
+              {chapters.map((chapter) => (
+                <button
+                  key={chapter.path}
+                  type="button"
+                  className={chapter.path === currentPath ? "current" : ""}
+                  onClick={() => {
+                    setCurrentPath(chapter.path);
+                    setCursor(0);
+                  }}
+                >
+                  {chapterLabel(chapter.path)}
+                  {chapter.draft !== chapter.saved ? " *" : ""}
+                </button>
+              ))}
+              <button type="button" onClick={() => void addChapter()}>
+                章を追加
               </button>
-            ))}
-            <button type="button" onClick={() => void addChapter()}>
-              章を追加
-            </button>
-          </nav>
-          {current === null ? (
-            <p className="empty">text に章ファイルがありません。</p>
-          ) : (
-            <>
-              <MarkupEditor
-                key={current.path}
-                ref={editor}
-                path={current.path}
-                value={current.draft}
-                onChange={(draft) => updateDraft(current.path, draft)}
-                onCursor={setCursor}
-              />
-              <VerticalPreview
-                source={current.draft}
-                activeIndex={activeIndex}
-                onParagraph={(index) =>
-                  editor.current?.showParagraph(current.draft, index)
-                }
-              />
-            </>
-          )}
+            </nav>
+            {current === null ? (
+              <p className="empty">text に章ファイルがありません。</p>
+            ) : (
+              <>
+                <MarkupEditor
+                  key={current.path}
+                  ref={editor}
+                  path={current.path}
+                  value={current.draft}
+                  onChange={(draft) => updateDraft(current.path, draft)}
+                  onCursor={setCursor}
+                />
+                <VerticalPreview
+                  source={current.draft}
+                  activeIndex={activeIndex}
+                  onParagraph={(index) =>
+                    editor.current?.showParagraph(current.draft, index)
+                  }
+                />
+              </>
+            )}
+          </div>
+          {mode === "notes" ? (
+            <MaterialsBoard materials={materials} onChange={setMaterials} />
+          ) : null}
         </div>
       )}
     </div>

@@ -46,3 +46,15 @@ export async function runLualatex(root: string): Promise<BuildResult> {
 export async function openPdf(path: string): Promise<void> {
   await openPath(path);
 }
+
+export async function readNote(root: string, name: string): Promise<string> {
+  return invoke<string>("read_note", { root, name });
+}
+
+export async function writeNote(
+  root: string,
+  name: string,
+  text: string,
+): Promise<void> {
+  await invoke("write_note", { root, name, text });
+}
