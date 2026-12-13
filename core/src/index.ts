@@ -1,3 +1,4 @@
+export { renderPreviewHtml } from "./render/html.js";
 export { assignMissingIds } from "./ids.js";
 export { parseChapterFile } from "./parse.js";
 export { printChapterFile } from "./print.js";
