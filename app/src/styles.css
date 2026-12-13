@@ -108,8 +108,65 @@ nav button.current {
   margin: 0 1rem 0 0;
 }
 
+.panes.with-notes {
+  grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1fr) 16rem;
+}
+
 .panes.hidden {
   display: none;
+}
+
+.reference {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid #ddd4c6;
+  background: #fffdf8;
+}
+
+.reference-bar {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  border-bottom: 1px solid #ddd4c6;
+}
+
+.reference-bar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.reference-empty {
+  margin: 0.8rem;
+}
+
+.reference-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.6rem;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.reference-card {
+  border: 1px solid #ddd4c6;
+  background: #fff;
+  padding: 0.5rem;
+}
+
+.reference-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.reference-card p {
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
 }
 
 .workspace {
