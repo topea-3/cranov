@@ -1,0 +1,64 @@
+{
+  "nodes": [
+    {
+      "id": "char-mio",
+      "kind": "character",
+      "name": "澪",
+      "alias": "みお",
+      "description": "港でランプを守る少女。",
+      "memo": "霧の朝が好き。",
+      "x": 80,
+      "y": 120,
+      "order": 0
+    },
+    {
+      "id": "place-pier",
+      "kind": "place",
+      "name": "桟橋",
+      "alias": "",
+      "description": "朝霧の立つ港の端。",
+      "memo": "",
+      "x": 320,
+      "y": 80,
+      "order": 0
+    },
+    {
+      "id": "plot-1",
+      "kind": "plot",
+      "name": "ランプを見つめる",
+      "alias": "",
+      "description": "澪が桟橋でランプを見る。",
+      "memo": "",
+      "x": 80,
+      "y": 300,
+      "order": 1
+    },
+    {
+      "id": "plot-2",
+      "kind": "plot",
+      "name": "海猫を探す",
+      "alias": "",
+      "description": "海猫の巣を探す決意。",
+      "memo": "",
+      "x": 320,
+      "y": 300,
+      "order": 2
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-mio-pier",
+      "source": "char-mio",
+      "target": "place-pier",
+      "kind": "relation",
+      "label": "関係"
+    },
+    {
+      "id": "edge-plot",
+      "source": "plot-1",
+      "target": "plot-2",
+      "kind": "cause",
+      "label": "因果"
+    }
+  ]
+}
