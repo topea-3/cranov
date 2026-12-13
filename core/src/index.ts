@@ -1,6 +1,13 @@
-/**
- * Public API of @cranov/core.
- * M1 issues add parseChapterFile, assignMissingIds, printChapterFile,
- * renderPreviewHtml, renderTex, and parseWorkMeta.
- */
-export {};
+export { parseChapterFile } from "./parse.js";
+
+export type {
+  Chapter,
+  Diagnostic,
+  Document,
+  Inline,
+  Paragraph,
+  ParseResult,
+  RubyInline,
+  SourceSpan,
+  TextInline,
+} from "./ast.js";
