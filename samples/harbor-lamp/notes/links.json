@@ -1,0 +1,16 @@
+{
+  "links": [
+    {
+      "paragraphId": "p_harbor01",
+      "materialId": "char-mio"
+    },
+    {
+      "paragraphId": "p_harbor01",
+      "materialId": "plot-1"
+    },
+    {
+      "paragraphId": "p_harbor02",
+      "materialId": "plot-2"
+    }
+  ]
+}
