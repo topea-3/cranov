@@ -1,0 +1,17 @@
+---
+description: Cranov のモジュール境界、記法、ブランチ運用
+alwaysApply: true
+---
+
+# Cranov
+
+実装前に次を読む。
+
+- `docs/architecture.md`
+- `docs/coding-rules.md`
+- `docs/branching.md`
+- `docs/format/markup.md`
+
+`core` は文字列と値の変換だけを行う。React、Tauri、`node:fs`、`node:child_process`、`node:path` を import しない。
+
+作業ブランチは `develop` から切る。機能は `feat/<Issue番号>-<短い英語>`、バグ修正は `fix/<Issue番号>-<短い英語>`。マージ先は `develop`。`main` へのマージはリリースの依頼があるときだけ。

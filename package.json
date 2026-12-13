@@ -1,0 +1,17 @@
+{
+  "name": "cranov",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "pnpm --filter @cranov/core test",
+    "lint": "pnpm --filter @cranov/core lint",
+    "typecheck": "pnpm --filter @cranov/core typecheck",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  }
+}
