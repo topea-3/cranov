@@ -1,4 +1,6 @@
+export { assignMissingIds } from "./ids.js";
 export { parseChapterFile } from "./parse.js";
+export { printChapterFile } from "./print.js";
 
 export type {
   Chapter,
