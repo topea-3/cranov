@@ -12,6 +12,9 @@ type ReferencePaneProps = {
   pinnedIds: readonly string[];
   onTogglePin(id: string): void;
   onClose(): void;
+  canLinkCurrent: boolean;
+  onLinkToCurrent(id: string): void;
+  onOpenMaterial(id: string): void;
 };
 
 export function ReferencePane(props: ReferencePaneProps): ReactElement {
@@ -58,6 +61,21 @@ export function ReferencePane(props: ReferencePaneProps): ReactElement {
               {node.alias !== "" ? <p>呼称 {node.alias}</p> : null}
               {node.description !== "" ? <p>{node.description}</p> : null}
               {node.memo !== "" ? <p>{node.memo}</p> : null}
+              <div className="reference-actions">
+                <button
+                  type="button"
+                  onClick={() => props.onOpenMaterial(node.id)}
+                >
+                  キャンバスで開く
+                </button>
+                <button
+                  type="button"
+                  onClick={() => props.onLinkToCurrent(node.id)}
+                  disabled={!props.canLinkCurrent}
+                >
+                  この段落に紐付け
+                </button>
+              </div>
             </li>
           ))}
         </ul>

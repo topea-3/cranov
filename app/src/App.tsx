@@ -1,5 +1,5 @@
 import { parseChapterFile, parseWorkMeta, renderTex } from "@cranov/core";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   chooseProjectDirectory,
   openPdf,
@@ -11,10 +11,22 @@ import {
   writeTex,
 } from "./api";
 import { MarkupEditor, type MarkupEditorHandle } from "./editor";
-import { MaterialsBoard } from "./materials-board";
+import { MaterialsBoard, type LinkedParagraphView } from "./materials-board";
 import { emptyMaterials, parseMaterials, type Materials } from "./materials";
+import {
+  addLink,
+  emptyLinks,
+  parseLinks,
+  removeLink,
+  type MaterialLinks,
+} from "./links";
 import { ReferencePane } from "./reference-pane";
-import { paragraphIndexAt } from "./paragraphs";
+import {
+  ensureParagraphIds,
+  findParagraphById,
+  paragraphIdAt,
+  paragraphIndexAt,
+} from "./paragraphs";
 import { VerticalPreview } from "./preview";
 
 type ChapterBuffer = {
@@ -43,14 +55,24 @@ export default function App() {
   const [materialsSaved, setMaterialsSaved] = useState(
     JSON.stringify(emptyMaterials()),
   );
+  const [links, setLinks] = useState<MaterialLinks>(emptyLinks());
+  const [linksSaved, setLinksSaved] = useState(JSON.stringify(emptyLinks()));
   const [notesOpen, setNotesOpen] = useState(true);
   const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(
+    null,
+  );
+  const [pendingJump, setPendingJump] = useState<{
+    path: string;
+    index: number;
+  } | null>(null);
 
   const current =
     chapters.find((chapter) => chapter.path === currentPath) ?? null;
   const dirty = chapters.some((chapter) => chapter.draft !== chapter.saved);
   const activeIndex =
     current === null ? 0 : paragraphIndexAt(current.draft, cursor);
+  const canLinkCurrent = current !== null && current.draft.length > 0;
 
   async function openProject(): Promise<void> {
     const directory = await chooseProjectDirectory();
@@ -81,7 +103,12 @@ export default function App() {
       const parsed = parseMaterials(note);
       setMaterials(parsed);
       setMaterialsSaved(JSON.stringify(parsed));
+      const linkText = await readNote(directory, "links.json");
+      const parsedLinks = parseLinks(linkText);
+      setLinks(parsedLinks);
+      setLinksSaved(JSON.stringify(parsedLinks));
       setPinnedIds([]);
+      setSelectedMaterialId(null);
       setNotesOpen(true);
       setMode("write");
     } catch (error) {
@@ -182,6 +209,12 @@ export default function App() {
         `${JSON.stringify(materials, null, 2)}\n`,
       );
       setMaterialsSaved(JSON.stringify(materials));
+      await writeNote(
+        root,
+        "links.json",
+        `${JSON.stringify(links, null, 2)}\n`,
+      );
+      setLinksSaved(JSON.stringify(links));
       setMessage(null);
     } catch (error) {
       setMessage(
@@ -190,13 +223,107 @@ export default function App() {
     }
   }
 
-  const materialsDirty = JSON.stringify(materials) !== materialsSaved;
+  const materialsDirty =
+    JSON.stringify(materials) !== materialsSaved ||
+    JSON.stringify(links) !== linksSaved;
 
   function togglePin(id: string): void {
     setPinnedIds((ids) =>
       ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
     );
   }
+
+  function ensureCurrentParagraphId(): string | null {
+    if (current === null) {
+      return null;
+    }
+    let draft = current.draft;
+    let id = paragraphIdAt(draft, activeIndex);
+    if (id === null) {
+      const withIds = ensureParagraphIds(draft);
+      updateDraft(current.path, withIds);
+      draft = withIds;
+      id = paragraphIdAt(draft, activeIndex);
+    }
+    return id;
+  }
+
+  function linkMaterialToCurrent(materialId: string): void {
+    const paragraphId = ensureCurrentParagraphId();
+    if (paragraphId === null) {
+      setMessage("紐付けられる段落がありません");
+      return;
+    }
+    setLinks((currentLinks) => addLink(currentLinks, paragraphId, materialId));
+    setMessage(null);
+  }
+
+  function openMaterial(id: string): void {
+    setSelectedMaterialId(id);
+    setMode("notes");
+  }
+
+  function openLinksForParagraph(paragraphId: string): void {
+    const materialIds = links.links
+      .filter((link) => link.paragraphId === paragraphId)
+      .map((link) => link.materialId);
+    if (materialIds.length === 0) {
+      return;
+    }
+    setPinnedIds((ids) => [...new Set([...ids, ...materialIds])]);
+    setNotesOpen(true);
+    const first = materialIds[0];
+    if (first !== undefined) {
+      setSelectedMaterialId(first);
+      setMode("notes");
+    }
+  }
+
+  function openParagraph(paragraphId: string): void {
+    const located = findParagraphById(chapters, paragraphId);
+    if (located === null) {
+      setMessage(`未解決の段落です (${paragraphId})`);
+      return;
+    }
+    setMessage(null);
+    setMode("write");
+    setCurrentPath(located.chapterPath);
+    setPendingJump({ path: located.chapterPath, index: located.index });
+  }
+
+  useEffect(() => {
+    if (pendingJump === null || currentPath !== pendingJump.path) {
+      return;
+    }
+    const chapter = chapters.find((item) => item.path === pendingJump.path);
+    if (chapter === undefined) {
+      setPendingJump(null);
+      return;
+    }
+    editor.current?.showParagraph(chapter.draft, pendingJump.index);
+    setPendingJump(null);
+  }, [pendingJump, currentPath, chapters]);
+
+  const linkedParagraphs: LinkedParagraphView[] =
+    selectedMaterialId === null
+      ? []
+      : links.links
+          .filter((link) => link.materialId === selectedMaterialId)
+          .map((link) => {
+            const located = findParagraphById(chapters, link.paragraphId);
+            if (located === null) {
+              return {
+                paragraphId: link.paragraphId,
+                label: link.paragraphId,
+                resolved: false,
+              };
+            }
+            return {
+              paragraphId: link.paragraphId,
+              label: `${chapterLabel(located.chapterPath)} 段落 ${located.index + 1}`,
+              resolved: true,
+            };
+          });
 
   return (
     <div className="app">
@@ -299,6 +426,7 @@ export default function App() {
                   onParagraph={(index) =>
                     editor.current?.showParagraph(current.draft, index)
                   }
+                  onOpenLinks={openLinksForParagraph}
                 />
               </>
             )}
@@ -308,11 +436,34 @@ export default function App() {
                 pinnedIds={pinnedIds}
                 onTogglePin={togglePin}
                 onClose={() => setNotesOpen(false)}
+                canLinkCurrent={canLinkCurrent}
+                onLinkToCurrent={linkMaterialToCurrent}
+                onOpenMaterial={openMaterial}
               />
             ) : null}
           </div>
           {mode === "notes" ? (
-            <MaterialsBoard materials={materials} onChange={setMaterials} />
+            <MaterialsBoard
+              materials={materials}
+              onChange={setMaterials}
+              selectedId={selectedMaterialId}
+              onSelect={setSelectedMaterialId}
+              linkedParagraphs={linkedParagraphs}
+              canLinkCurrent={canLinkCurrent}
+              onLinkCurrent={() => {
+                if (selectedMaterialId !== null) {
+                  linkMaterialToCurrent(selectedMaterialId);
+                }
+              }}
+              onUnlink={(paragraphId) => {
+                if (selectedMaterialId !== null) {
+                  setLinks((currentLinks) =>
+                    removeLink(currentLinks, paragraphId, selectedMaterialId),
+                  );
+                }
+              }}
+              onOpenParagraph={openParagraph}
+            />
           ) : null}
         </div>
       )}
